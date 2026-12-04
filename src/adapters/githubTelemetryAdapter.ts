@@ -34,6 +34,11 @@ function readCachedSnapshot(): TelemetrySnapshot | null {
     if (Date.now() - parsed.savedAt > CLIENT_CACHE_TTL_MS) {
       return null;
     }
+    // Descarta snapshots que não cobrem todos os apps hoje monitorados (ex.: app novo adicionado).
+    const cachedRepos = new Set(parsed.snapshot.projects.map((p) => p.repo));
+    if (TRACKED_OSS_REPOS.some((repo) => !cachedRepos.has(repo))) {
+      return null;
+    }
     return parsed.snapshot;
   } catch {
     return null;
