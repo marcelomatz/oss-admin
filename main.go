@@ -13,10 +13,11 @@ import (
 )
 
 var canonicalHomepages = map[string]string{
-	"marcelomatz/writtt":          "https://www.writtt.com/",
-	"marcelomatz/myterm":          "https://myterm.marcelomatz.com.br/",
-	"marcelomatz/bycode-releases": "https://bycode.marcelomatz.com.br/",
-	"marcelomatz/Heapi":           "https://heapi.marcelomatz.com.br/",
+	"marcelomatz/writtt":              "https://www.writtt.com/",
+	"marcelomatz/myterm":              "https://myterm.marcelomatz.com.br/",
+	"marcelomatz/bycode-releases":     "https://bycode.marcelomatz.com.br/",
+	"marcelomatz/Heapi":               "https://heapi.marcelomatz.com.br/",
+	"marcelomatz/localaudio-releases": "https://audio.marcelomatz.com.br/",
 }
 
 var trackedRepos = []string{
@@ -24,6 +25,7 @@ var trackedRepos = []string{
 	"marcelomatz/myterm",
 	"marcelomatz/bycode-releases",
 	"marcelomatz/Heapi",
+	"marcelomatz/localaudio-releases",
 }
 
 type RepoInfo struct {
@@ -375,6 +377,6 @@ func main() {
 	if port == "" {
 		port = "4173"
 	}
-	log.Printf("OSS Release & Download Control listening on :%s", port)
+	log.Printf("Release & Download Control listening on :%s", port)
 	log.Fatal(http.ListenAndServe(":"+port, mux))
 }

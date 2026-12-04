@@ -64,11 +64,17 @@ const initialTheme: "dark" | "light" =
 const state: DashboardViewState = createInitialDashboardState(initialLocale, initialTheme);
 let toastTimer: number | undefined;
 
+/** Produtos sem tema próprio no @matz/ui usam o tema neutro "matz". */
+function resolveUiProduct(repo: string): "writtt" | "myterm" | "bycode" | "heapi" | "matz" {
+  const id = PRODUCT_DISPLAY_META[repo]?.productId;
+  return id && id !== "localaudio" ? id : "matz";
+}
+
 function applyDocumentThemeAndProduct(): void {
   document.documentElement.setAttribute("data-theme", state.theme);
   document.documentElement.lang = state.locale;
   const productAttr = state.selectedRepo
-    ? PRODUCT_DISPLAY_META[state.selectedRepo]?.productId || "matz"
+    ? resolveUiProduct(state.selectedRepo)
     : "matz";
   document.documentElement.setAttribute("data-product", productAttr);
 }
@@ -129,12 +135,12 @@ function renderPortal(): void {
 
   const { locale, snapshot, selectedRepo } = state;
   const activeProductId = selectedRepo
-    ? PRODUCT_DISPLAY_META[selectedRepo]?.productId || "matz"
+    ? resolveUiProduct(selectedRepo)
     : "matz";
 
   const headerHtml = renderMatzPortalHeader({
     product: activeProductId,
-    brandName: "OSS Release Control",
+    brandName: "Release Control",
     brandHref: "#overview",
     brandIcon: "radar",
     version: "2.1",
@@ -182,7 +188,7 @@ function renderPortal(): void {
 
   const footerHtml = renderMatzPortalFooter({
     product: activeProductId,
-    brandName: "OSS Release & Download Control",
+    brandName: "Release & Download Control",
     brandIcon: "radar",
     version: "2.1",
     tagline: trText(
@@ -196,6 +202,7 @@ function renderPortal(): void {
       { label: "MyTerm", href: "https://myterm.marcelomatz.com.br/", external: true },
       { label: "ByCode", href: "https://bycode.marcelomatz.com.br/", external: true },
       { label: "Heapi", href: "https://heapi.marcelomatz.com.br/", external: true },
+      { label: "localAUDIO", href: "https://audio.marcelomatz.com.br/", external: true },
       { label: "GitHub @marcelomatz", href: "https://github.com/marcelomatz", external: true },
     ],
   });
@@ -410,7 +417,7 @@ function renderPortal(): void {
           ${trText(locale, "Comunidade & Repositórios", "Community & Repositories", "Comunidad y Repositorios")}
         </span>
         <span class="matz-badge" style="font-size:10.5px;">
-          ${selectedProjectObj ? escHtml(selectedProjectObj.info.language || "Go / TS") : "Open Source"}
+          ${selectedProjectObj ? escHtml(selectedProjectObj.info.language || "Go / TS") : "Software"}
         </span>
       </div>
 
@@ -440,18 +447,18 @@ function renderPortal(): void {
     ? `${getDisplayName(selectedProjectObj.repo)} — ${trText(locale, "Controle de Downloads & Telemetria", "Download Control & Telemetry", "Control de Descargas y Telemetría")}`
     : trText(
         locale,
-        "Controle de Downloads e Telemetria Open-Source",
-        "Open-Source Download Control & Release Telemetry",
-        "Control de Descargas y Telemetría Open-Source"
+        "Controle de Downloads e Telemetria de Releases",
+        "Download Control & Release Telemetry",
+        "Control de Descargas y Telemetría de Versiones"
       );
 
   const heroSubtitle = selectedProjectObj
     ? getLocalizedProductDescription(selectedProjectObj, locale)
     : trText(
         locale,
-        "Central unificada de auditoria de releases, links oficiais de distribuição multiplataforma e métricas reais verificadas diretamente na API do GitHub para Writtt, MyTerm, ByCode e Heapi.",
-        "Unified release audit center, multi-platform official distribution links, and real verified GitHub API metrics across Writtt, MyTerm, ByCode, and Heapi.",
-        "Central unificada de auditoría de versiones, enlaces oficiales de distribución multiplataforma y métricas reales verificadas directamente en la API de GitHub para Writtt, MyTerm, ByCode y Heapi."
+        "Central unificada de auditoria de releases, links oficiais de distribuição multiplataforma e métricas reais verificadas diretamente na API do GitHub para Writtt, MyTerm, ByCode, Heapi e localAUDIO.",
+        "Unified release audit center, multi-platform official distribution links, and real verified GitHub API metrics across Writtt, MyTerm, ByCode, Heapi, and localAUDIO.",
+        "Central unificada de auditoría de versiones, enlaces oficiales de distribución multiplataforma y métricas reales verificadas directamente en la API de GitHub para Writtt, MyTerm, ByCode, Heapi y localAUDIO."
       );
 
   root.innerHTML = `

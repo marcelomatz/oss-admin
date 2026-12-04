@@ -1,13 +1,16 @@
-# OSS Release & Download Control (`oss-admin`)
+# Release & Download Control (`oss-admin`)
 
-Painel unificado de controle de downloads, auditoria de binários multiplataforma e telemetria real de releases para o ecossistema Open-Source de [Marcelo Matz](https://github.com/marcelomatz), construído sobre o design system **`@matz/ui`** (`Specular Obsidian` & `Satin Alabaster`).
+Painel unificado de controle de downloads, auditoria de binários multiplataforma e telemetria real de releases para o ecossistema de softwares (open-source e proprietários) de [Marcelo Matz](https://github.com/marcelomatz), construído sobre o design system **`@matz/ui`** (`Specular Obsidian` & `Satin Alabaster`).
 
 ## Softwares Monitorados
+
+A lista inclui projetos open-source e softwares proprietários; novos produtos podem entrar a qualquer momento. Os binários vêm de repositórios de releases públicos.
 
 - **[Writtt](https://github.com/marcelomatz/writtt)** — Estúdio editorial offline com cofre criptografado local (`https://www.writtt.com/`)
 - **[MyTerm](https://github.com/marcelomatz/myterm)** — Terminal acelerado por GPU e gerenciador SSH (`https://myterm.marcelomatz.com.br/`)
 - **[ByCode](https://github.com/marcelomatz/bycode-releases)** — Ambiente MDE / IDE nativo (`https://bycode.marcelomatz.com.br/`)
 - **[Heapi](https://github.com/marcelomatz/Heapi)** — Cliente REST, GraphQL e API Studio (`https://heapi.marcelomatz.com.br/`)
+- **[localAUDIO](https://github.com/marcelomatz/localaudio-releases)** — Console de áudio digital 5x4 para Windows (`https://audio.marcelomatz.com.br/`)
 
 ## Política Estrita de Telemetria Real (Zero Dados Sintéticos)
 

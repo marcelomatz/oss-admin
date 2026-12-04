@@ -6,6 +6,7 @@ const CANONICAL_HOMEPAGES = {
   "marcelomatz/myterm": "https://myterm.marcelomatz.com.br/",
   "marcelomatz/bycode-releases": "https://bycode.marcelomatz.com.br/",
   "marcelomatz/Heapi": "https://heapi.marcelomatz.com.br/",
+  "marcelomatz/localaudio-releases": "https://audio.marcelomatz.com.br/",
 };
 
 const TRACKED_REPOS = [
@@ -13,6 +14,7 @@ const TRACKED_REPOS = [
   "marcelomatz/myterm",
   "marcelomatz/bycode-releases",
   "marcelomatz/Heapi",
+  "marcelomatz/localaudio-releases",
 ];
 
 function classifyAssetOS(assetName) {

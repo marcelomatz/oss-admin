@@ -21,6 +21,7 @@ export const TRACKED_OSS_REPOS = [
   "marcelomatz/myterm",
   "marcelomatz/bycode-releases",
   "marcelomatz/Heapi",
+  "marcelomatz/localaudio-releases",
 ] as const;
 
 export const PRODUCT_DISPLAY_META: Record<
@@ -28,7 +29,7 @@ export const PRODUCT_DISPLAY_META: Record<
   {
     displayName: string;
     shortCode: string;
-    productId: "writtt" | "myterm" | "bycode" | "heapi";
+    productId: "writtt" | "myterm" | "bycode" | "heapi" | "localaudio";
     icon: string;
     accent: string;
     badgePt: string;
@@ -108,6 +109,23 @@ export const PRODUCT_DISPLAY_META: Record<
       "Cliente nativo de alto rendimiento para pruebas e inspección de APIs REST, GraphQL y WebSockets, amigable con Git y con terminal integrado.",
     officialUrl: "https://heapi.marcelomatz.com.br/",
   },
+  "marcelomatz/localaudio-releases": {
+    displayName: "localAUDIO",
+    shortCode: "LA",
+    productId: "localaudio",
+    icon: "audio",
+    accent: "#f59e0b",
+    badgePt: "Console de Áudio Digital 5x4",
+    badgeEn: "5x4 Digital Audio Console",
+    badgeEs: "Consola de Audio Digital 5x4",
+    descPt:
+      "Console de áudio digital 5x4 para Windows, com instalador oficial distribuído via GitHub Releases.",
+    descEn:
+      "5x4 digital audio console for Windows, with the official installer distributed via GitHub Releases.",
+    descEs:
+      "Consola de audio digital 5x4 para Windows, con instalador oficial distribuido mediante GitHub Releases.",
+    officialUrl: "https://audio.marcelomatz.com.br/",
+  },
 };
 
 export function classifyAssetOS(assetName: string): OsPlatform {
@@ -176,7 +194,7 @@ export function getProductColor(repo: string): string {
 
 export function getProductBadge(repo: string, locale: UiLocale): string {
   const meta = PRODUCT_DISPLAY_META[repo];
-  if (!meta) return "Open Source";
+  if (!meta) return "Software";
   return trText(locale, meta.badgePt, meta.badgeEn, meta.badgeEs);
 }
 
