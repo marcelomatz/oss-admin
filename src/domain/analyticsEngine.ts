@@ -22,6 +22,7 @@ export const TRACKED_OSS_REPOS = [
   "marcelomatz/bycode-releases",
   "marcelomatz/Heapi",
   "marcelomatz/localaudio-releases",
+  "marcelomatz/loccalterm",
 ] as const;
 
 export const PRODUCT_DISPLAY_META: Record<
@@ -29,7 +30,7 @@ export const PRODUCT_DISPLAY_META: Record<
   {
     displayName: string;
     shortCode: string;
-    productId: "writtt" | "myterm" | "bycode" | "heapi" | "localaudio";
+    productId: "writtt" | "myterm" | "bycode" | "heapi" | "localaudio" | "loccalterm";
     icon: string;
     accent: string;
     badgePt: string;
@@ -125,6 +126,23 @@ export const PRODUCT_DISPLAY_META: Record<
     descEs:
       "Consola de audio digital 5x4 para Windows, con instalador oficial distribuido mediante GitHub Releases.",
     officialUrl: "https://audio.marcelomatz.com.br/",
+  },
+  "marcelomatz/loccalterm": {
+    displayName: "loccalTERM",
+    shortCode: "LT",
+    productId: "loccalterm",
+    icon: "terminal",
+    accent: "#14b8a6",
+    badgePt: "Terminal Local & Assistente IA",
+    badgeEn: "Local Terminal & AI Assistant",
+    badgeEs: "Terminal Local y Asistente IA",
+    descPt:
+      "Terminal local para Windows com explorador de arquivos, status do Git, visualizador/editor de arquivos e assistente de IA local (Ollama).",
+    descEn:
+      "Local terminal for Windows with file explorer, git status, file viewer/editor and a local AI assistant (Ollama).",
+    descEs:
+      "Terminal local para Windows con explorador de archivos, estado de Git, visor/editor de archivos y asistente de IA local (Ollama).",
+    officialUrl: "https://loccalterm.marcelomatz.com.br/",
   },
 };
 

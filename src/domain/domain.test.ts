@@ -217,3 +217,24 @@ describe("Layer 1 — Pure Deterministic Analytics Engine", () => {
     );
   });
 });
+
+describe("NPM downloads aggregation", () => {
+  it("sums day/week/month/year windows and keeps a 90-day series", async () => {
+    const { buildNpmPackageStats, computeNpmSummary } = await import("./index");
+    const rows = Array.from({ length: 120 }, (_, i) => ({
+      day: `2026-01-${String(i + 1).padStart(3, "0")}`,
+      downloads: i + 1,
+    }));
+    const pkg = buildNpmPackageStats("@loccal/ui", "0.5.0", rows.reverse());
+    expect(pkg.lastDay).toBe(120);
+    expect(pkg.lastWeek).toBe(120 + 119 + 118 + 117 + 116 + 115 + 114);
+    expect(pkg.lastYear).toBe((120 * 121) / 2);
+    expect(pkg.daily).toHaveLength(90);
+    expect(pkg.url).toBe("https://www.npmjs.com/package/@loccal/ui");
+
+    const summary = computeNpmSummary({ fetchedAt: "", packages: [pkg, buildNpmPackageStats("@loccal/core", "", [])] });
+    expect(summary.lastMonth).toBe(pkg.lastMonth);
+    expect(summary.topPackage?.name).toBe("@loccal/ui");
+    expect(summary.series).toHaveLength(90);
+  });
+});

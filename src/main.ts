@@ -15,6 +15,7 @@ import {
   renderMatzPortalHeader,
 } from "@matz/ui/web";
 import {
+  computeNpmSummary,
   computeRealAnalytics,
   formatBytesHuman,
   formatDateTime,
@@ -44,6 +45,7 @@ import {
   mountRealAnalyticsCharts,
   renderAnalyticsSectionSkeleton,
 } from "./presentation/analyticsSectionView";
+import { mountNpmChart, renderNpmSection } from "./presentation/npmSectionView";
 import {
   renderLedgerEntriesHtml,
   renderReleaseLedgerSection,
@@ -67,7 +69,7 @@ let toastTimer: number | undefined;
 /** Produtos sem tema próprio no @matz/ui usam o tema neutro "matz". */
 function resolveUiProduct(repo: string): "writtt" | "myterm" | "bycode" | "heapi" | "matz" {
   const id = PRODUCT_DISPLAY_META[repo]?.productId;
-  return id && id !== "localaudio" ? id : "matz";
+  return id && id !== "localaudio" && id !== "loccalterm" ? id : "matz";
 }
 
 function applyDocumentThemeAndProduct(): void {
@@ -167,6 +169,12 @@ function renderPortal(): void {
         icon: "chart-line",
       },
       {
+        id: "npm",
+        label: "NPM",
+        href: "#npm",
+        icon: "package",
+      },
+      {
         id: "releases",
         label: trText(locale, "Histórico & Binários", "Releases & Binaries", "Versiones y Binarios"),
         href: "#releases",
@@ -203,6 +211,7 @@ function renderPortal(): void {
       { label: "ByCode", href: "https://bycode.marcelomatz.com.br/", external: true },
       { label: "Heapi", href: "https://heapi.marcelomatz.com.br/", external: true },
       { label: "localAUDIO", href: "https://audio.marcelomatz.com.br/", external: true },
+      { label: "loccalTERM", href: "https://loccalterm.marcelomatz.com.br/", external: true },
       { label: "GitHub @marcelomatz", href: "https://github.com/marcelomatz", external: true },
     ],
   });
@@ -218,7 +227,7 @@ function renderPortal(): void {
               ${trText(locale, "Consultando lançamentos e binários reais no GitHub...", "Fetching real releases and binaries from GitHub...", "Consultando versiones y binarios reales en GitHub...")}
             </h1>
             <p style="font-size:13px;color:var(--text-secondary);max-width:460px;">
-              ${trText(locale, "Sincronizando contadores verificados de downloads, tamanhos exatos em bytes e hashes SHA-256 dos 4 softwares.", "Synchronizing verified download counters, exact byte sizes, and SHA-256 hashes across all 4 softwares.", "Sincronizando contadores verificados de descargas, tamaños exactos en bytes y hashes SHA-256 de los 4 softwares.")}
+              ${trText(locale, "Sincronizando contadores verificados de downloads, tamanhos exatos em bytes e hashes SHA-256 dos softwares monitorados.", "Synchronizing verified download counters, exact byte sizes, and SHA-256 hashes across all monitored softwares.", "Sincronizando contadores verificados de descargas, tamaños exactos en bytes y hashes SHA-256 de los softwares monitoreados.")}
             </p>
           </div>
         </main>
@@ -356,6 +365,50 @@ function renderPortal(): void {
     </div>
   `;
 
+  const npmSummary = computeNpmSummary(snapshot.npm);
+  const npmPackages = snapshot.npm?.packages ?? [];
+  const dlLabel = trText(locale, "dl/30d", "dl/30d", "desc/30d");
+  const packagesGroupHtml =
+    npmPackages.length > 0
+      ? `
+    <div class="oss-scope-group">
+      <div class="oss-scope-group-label">${matzIcon("package", 12)} Packages · NPM</div>
+      <div class="oss-scope-grid oss-scope-grid-pkgs">
+        <a class="oss-scope-tab" href="#npm">
+          <div class="oss-scope-top">
+            <span class="oss-scope-brand">
+              <span class="oss-scope-dot" style="background:#cb3837;box-shadow:0 0 8px #cb3837;"></span>
+              <span>${trText(locale, "Total NPM", "NPM Total", "Total NPM")}</span>
+            </span>
+            <span class="oss-scope-tag">${npmPackages.length} pkgs</span>
+          </div>
+          <div class="oss-scope-bottom">
+            <span class="oss-scope-metric matz-tabular">${npmSummary.lastMonth.toLocaleString(locale)} <small style="font-size:11px;font-weight:500;color:var(--text-muted);">${dlLabel}</small></span>
+            <span class="oss-scope-caption matz-tabular">${npmSummary.lastYear.toLocaleString(locale)} / 12m</span>
+          </div>
+        </a>
+        ${npmPackages
+          .map(
+            (pkg) => `
+        <a class="oss-scope-tab" href="#npm">
+          <div class="oss-scope-top">
+            <span class="oss-scope-brand">
+              <span class="oss-scope-dot" style="background:#cb3837;box-shadow:0 0 8px #cb3837;"></span>
+              <span>${escHtml(pkg.name)}</span>
+            </span>
+            <span class="oss-scope-tag">${escHtml(pkg.latestVersion ? "v" + pkg.latestVersion : "—")}</span>
+          </div>
+          <div class="oss-scope-bottom">
+            <span class="oss-scope-metric matz-tabular">${pkg.lastMonth.toLocaleString(locale)} <small style="font-size:11px;font-weight:500;color:var(--text-muted);">${dlLabel}</small></span>
+            <span class="oss-scope-caption matz-tabular">${pkg.lastYear.toLocaleString(locale)} / 12m</span>
+          </div>
+        </a>`
+          )
+          .join("")}
+      </div>
+    </div>`
+      : "";
+
   const kpiDownloadsHtml = renderSparklineCard({
     title: trText(locale, "Downloads Verificados", "Verified Downloads", "Descargas Verificadas"),
     value: summary.totalDownloads.toLocaleString(locale),
@@ -456,9 +509,9 @@ function renderPortal(): void {
     ? getLocalizedProductDescription(selectedProjectObj, locale)
     : trText(
         locale,
-        "Central unificada de auditoria de releases, links oficiais de distribuição multiplataforma e métricas reais verificadas diretamente na API do GitHub para Writtt, MyTerm, ByCode, Heapi e localAUDIO.",
-        "Unified release audit center, multi-platform official distribution links, and real verified GitHub API metrics across Writtt, MyTerm, ByCode, Heapi, and localAUDIO.",
-        "Central unificada de auditoría de versiones, enlaces oficiales de distribución multiplataforma y métricas reales verificadas directamente en la API de GitHub para Writtt, MyTerm, ByCode, Heapi y localAUDIO."
+        "Central unificada de auditoria de releases, links oficiais de distribuição multiplataforma e métricas reais verificadas diretamente na API do GitHub para Writtt, MyTerm, ByCode, Heapi, localAUDIO e loccalTERM.",
+        "Unified release audit center, multi-platform official distribution links, and real verified GitHub API metrics across Writtt, MyTerm, ByCode, Heapi, localAUDIO, and loccalTERM.",
+        "Central unificada de auditoría de versiones, enlaces oficiales de distribución multiplataforma y métricas reales verificadas directamente en la API de GitHub para Writtt, MyTerm, ByCode, Heapi, localAUDIO y loccalTERM."
       );
 
   root.innerHTML = `
@@ -484,7 +537,12 @@ function renderPortal(): void {
             }
           </div>
 
-          ${scopeTabsHtml}
+          <div class="oss-scope-group">
+            <div class="oss-scope-group-label">${matzIcon("layout-grid", 12)} Apps</div>
+            ${scopeTabsHtml}
+          </div>
+
+          ${packagesGroupHtml}
 
           <div class="oss-kpi-grid">
             ${kpiDownloadsHtml}
@@ -496,6 +554,7 @@ function renderPortal(): void {
 
         ${renderDownloadControlSection(projects, selectedRepo, locale)}
         ${renderAnalyticsSectionSkeleton(summary, projects, selectedRepo, locale)}
+        ${renderNpmSection(snapshot.npm, locale)}
         ${renderReleaseLedgerSection(state)}
       </main>
 
@@ -504,6 +563,7 @@ function renderPortal(): void {
   `;
 
   mountRealAnalyticsCharts(root, summary, selectedRepo, locale);
+  mountNpmChart(root, snapshot.npm, locale);
   bindHeaderAndGlobalControls(root);
   bindInteractiveDashboardEvents(root);
 }

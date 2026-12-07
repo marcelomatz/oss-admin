@@ -63,12 +63,38 @@ export interface ProjectTelemetry {
   releases: ReleaseRecord[];
 }
 
+export interface NpmDailyPoint {
+  day: string;
+  downloads: number;
+}
+
+export interface NpmPackageTelemetry {
+  name: string;
+  latestVersion: string;
+  url: string;
+  lastDay: number;
+  lastWeek: number;
+  lastMonth: number;
+  lastYear: number;
+  /** Série diária (até 90 dias) com downloads reais do registry npm. */
+  daily: NpmDailyPoint[];
+  /** Preenchido quando o registry npm não respondeu para o pacote. */
+  error?: string;
+}
+
+export interface NpmTelemetry {
+  fetchedAt: string;
+  packages: NpmPackageTelemetry[];
+}
+
 export interface TelemetrySnapshot {
   fetchedAt: string;
   source: string;
   rateLimitRemaining: number | null;
   rateLimitLimit: number | null;
   projects: ProjectTelemetry[];
+  /** Aditivo: telemetria de downloads do npm (@loccal/*). Ausente em snapshots antigos. */
+  npm?: NpmTelemetry;
 }
 
 export interface ShareSlice {

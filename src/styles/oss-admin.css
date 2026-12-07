@@ -1014,3 +1014,128 @@
     text-align: left;
   }
 }
+
+/* NPM downloads section */
+.oss-npm-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.oss-npm-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px !important;
+}
+
+.oss-npm-kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.oss-npm-kpi-val {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+.oss-npm-table-card {
+  padding: 8px 4px !important;
+  overflow-x: auto;
+}
+
+.oss-npm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.oss-npm-table th {
+  text-align: left;
+  padding: 10px 16px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.oss-npm-table td {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.oss-npm-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.oss-npm-name:hover {
+  color: var(--accent);
+}
+
+.oss-npm-bar {
+  display: inline-block;
+  width: 60px;
+  height: 5px;
+  margin-right: 10px;
+  vertical-align: middle;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.oss-npm-bar > span {
+  display: block;
+  height: 100%;
+  background: #cb3837;
+}
+
+@media (max-width: 1100px) {
+  .oss-npm-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 740px) {
+  .oss-npm-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Scope groups: Apps / Packages */
+.oss-scope-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.oss-scope-group-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.oss-scope-grid-pkgs {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+}
+
+a.oss-scope-tab {
+  text-decoration: none;
+  color: inherit;
+}

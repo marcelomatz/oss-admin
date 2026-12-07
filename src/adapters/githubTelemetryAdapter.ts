@@ -4,7 +4,12 @@
  * and falls back seamlessly to direct GitHub REST API v3 calls with client-side caching.
  */
 import {
+  buildNpmPackageStats,
   classifyAssetOS,
+  NpmDailyPoint,
+  NpmPackageTelemetry,
+  NpmTelemetry,
+  TRACKED_NPM_PACKAGES,
   classifyPackageKind,
   PRODUCT_DISPLAY_META,
   ProjectTelemetry,
@@ -15,7 +20,7 @@ import {
   TRACKED_OSS_REPOS,
 } from "../domain";
 
-const STORAGE_CACHE_KEY = "oss-admin:telemetry-snapshot:v2.2";
+const STORAGE_CACHE_KEY = "oss-admin:telemetry-snapshot:v2.3";
 const CLIENT_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 interface CachedEnvelope {
@@ -39,6 +44,9 @@ function readCachedSnapshot(): TelemetrySnapshot | null {
     if (TRACKED_OSS_REPOS.some((repo) => !cachedRepos.has(repo))) {
       return null;
     }
+    if (!parsed.snapshot.npm?.packages?.length) {
+      return null;
+    }
     return parsed.snapshot;
   } catch {
     return null;
@@ -55,6 +63,34 @@ function writeCachedSnapshot(snapshot: TelemetrySnapshot): void {
   } catch {
     // ignore storage quota errors
   }
+}
+
+async function fetchNpmPackageDirect(name: string): Promise<NpmPackageTelemetry> {
+  let latestVersion = "";
+  try {
+    const meta = await fetch(`https://registry.npmjs.org/${name.replace("/", "%2f")}/latest`, {
+      signal: AbortSignal.timeout(12000),
+    });
+    if (meta.ok) latestVersion = String(((await meta.json()) as { version?: string }).version || "");
+  } catch {
+    // version is optional
+  }
+  try {
+    const res = await fetch(`https://api.npmjs.org/downloads/range/last-year/${name}`, {
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!res.ok) throw new Error(`npm HTTP ${res.status}`);
+    const data = (await res.json()) as { downloads?: NpmDailyPoint[] };
+    return buildNpmPackageStats(name, latestVersion, data.downloads ?? []);
+  } catch (err) {
+    return buildNpmPackageStats(name, latestVersion, [], err instanceof Error ? err.message : String(err));
+  }
+}
+
+/** Direct npm registry telemetry (used by the Vite dev fallback and for older backends without `npm`). */
+async function fetchNpmDirect(): Promise<NpmTelemetry> {
+  const packages = await Promise.all(TRACKED_NPM_PACKAGES.map((n) => fetchNpmPackageDirect(n)));
+  return { fetchedAt: new Date().toISOString(), packages };
 }
 
 async function fetchDirectFromGitHub(): Promise<TelemetrySnapshot> {
@@ -186,6 +222,7 @@ async function fetchDirectFromGitHub(): Promise<TelemetrySnapshot> {
     rateLimitRemaining,
     rateLimitLimit,
     projects,
+    npm: await fetchNpmDirect(),
   };
 }
 
@@ -205,6 +242,9 @@ export async function loadTelemetrySnapshot(forceRefresh = false): Promise<Telem
     if (res.ok && contentType.includes("application/json")) {
       const payload = (await res.json()) as TelemetrySnapshot;
       if (Array.isArray(payload?.projects) && payload.projects.length > 0) {
+        if (!payload.npm?.packages?.length) {
+          payload.npm = await fetchNpmDirect();
+        }
         writeCachedSnapshot(payload);
         return payload;
       }

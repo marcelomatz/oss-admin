@@ -11,6 +11,7 @@ A lista inclui projetos open-source e softwares proprietários; novos produtos p
 - **[ByCode](https://github.com/marcelomatz/bycode-releases)** — Ambiente MDE / IDE nativo (`https://bycode.marcelomatz.com.br/`)
 - **[Heapi](https://github.com/marcelomatz/Heapi)** — Cliente REST, GraphQL e API Studio (`https://heapi.marcelomatz.com.br/`)
 - **[localAUDIO](https://github.com/marcelomatz/localaudio-releases)** — Console de áudio digital 5x4 para Windows (`https://audio.marcelomatz.com.br/`)
+- **[loccalTERM](https://github.com/marcelomatz/loccalterm)** — Terminal local para Windows com assistente de IA local (`https://loccalterm.marcelomatz.com.br/`)
 
 ## Política Estrita de Telemetria Real (Zero Dados Sintéticos)
 

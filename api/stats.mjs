@@ -7,6 +7,7 @@ const CANONICAL_HOMEPAGES = {
   "marcelomatz/bycode-releases": "https://bycode.marcelomatz.com.br/",
   "marcelomatz/Heapi": "https://heapi.marcelomatz.com.br/",
   "marcelomatz/localaudio-releases": "https://audio.marcelomatz.com.br/",
+  "marcelomatz/loccalterm": "https://loccalterm.marcelomatz.com.br/",
 };
 
 const TRACKED_REPOS = [
@@ -15,7 +16,59 @@ const TRACKED_REPOS = [
   "marcelomatz/bycode-releases",
   "marcelomatz/Heapi",
   "marcelomatz/localaudio-releases",
+  "marcelomatz/loccalterm",
 ];
+
+const TRACKED_NPM_PACKAGES = [
+  "@loccal/ui",
+  "@loccal/core",
+  "@loccal/react",
+  "@loccal/vue",
+  "@loccal/svelte",
+  "@loccal/angular",
+];
+
+async function fetchNpmPackage(name) {
+  const out = {
+    name,
+    latestVersion: "",
+    url: `https://www.npmjs.com/package/${name}`,
+    lastDay: 0,
+    lastWeek: 0,
+    lastMonth: 0,
+    lastYear: 0,
+    daily: [],
+  };
+  const opts = { headers: { "User-Agent": "Matz-OSS-Release-Control/2.1" }, signal: AbortSignal.timeout(12000) };
+  const [rangeRes, metaRes] = await Promise.allSettled([
+    fetch(`https://api.npmjs.org/downloads/range/last-year/${name}`, opts),
+    fetch(`https://registry.npmjs.org/${name.replace("/", "%2f")}/latest`, opts),
+  ]);
+  if (metaRes.status === "fulfilled" && metaRes.value.ok) {
+    try {
+      out.latestVersion = String((await metaRes.value.json()).version || "");
+    } catch {}
+  }
+  if (rangeRes.status === "fulfilled" && rangeRes.value.ok) {
+    try {
+      const data = await rangeRes.value.json();
+      const rows = (Array.isArray(data.downloads) ? data.downloads : [])
+        .map((r) => ({ day: String(r.day || ""), downloads: Math.max(0, Number(r.downloads) || 0) }))
+        .sort((a, b) => a.day.localeCompare(b.day));
+      const sum = (n) => rows.slice(-n).reduce((s, r) => s + r.downloads, 0);
+      out.lastDay = sum(1);
+      out.lastWeek = sum(7);
+      out.lastMonth = sum(30);
+      out.lastYear = rows.reduce((s, r) => s + r.downloads, 0);
+      out.daily = rows.slice(-90);
+    } catch {
+      out.error = "invalid npm payload";
+    }
+  } else {
+    out.error = rangeRes.status === "fulfilled" ? `npm HTTP ${rangeRes.value.status}` : "npm unreachable";
+  }
+  return out;
+}
 
 function classifyAssetOS(assetName) {
   const lower = String(assetName || "").toLowerCase();
@@ -175,6 +228,8 @@ export default async function handler(req, res) {
     })
   );
 
+  const npmPackages = await Promise.all(TRACKED_NPM_PACKAGES.map(fetchNpmPackage));
+
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
   if (req.method === "OPTIONS") {
@@ -193,5 +248,6 @@ export default async function handler(req, res) {
     rateLimitRemaining,
     rateLimitLimit,
     projects,
+    npm: { fetchedAt: new Date().toISOString(), packages: npmPackages },
   });
 }

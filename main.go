@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,6 +19,7 @@ var canonicalHomepages = map[string]string{
 	"marcelomatz/bycode-releases":     "https://bycode.marcelomatz.com.br/",
 	"marcelomatz/Heapi":               "https://heapi.marcelomatz.com.br/",
 	"marcelomatz/localaudio-releases": "https://audio.marcelomatz.com.br/",
+	"marcelomatz/loccalterm":          "https://loccalterm.marcelomatz.com.br/",
 }
 
 var trackedRepos = []string{
@@ -26,6 +28,7 @@ var trackedRepos = []string{
 	"marcelomatz/bycode-releases",
 	"marcelomatz/Heapi",
 	"marcelomatz/localaudio-releases",
+	"marcelomatz/loccalterm",
 }
 
 type RepoInfo struct {
@@ -81,12 +84,119 @@ type ProjectTelemetryDTO struct {
 	Releases              []ReleaseDTO `json:"releases"`
 }
 
+type NpmDailyPoint struct {
+	Day       string `json:"day"`
+	Downloads int    `json:"downloads"`
+}
+
+type NpmPackageDTO struct {
+	Name          string          `json:"name"`
+	LatestVersion string          `json:"latestVersion"`
+	URL           string          `json:"url"`
+	LastDay       int             `json:"lastDay"`
+	LastWeek      int             `json:"lastWeek"`
+	LastMonth     int             `json:"lastMonth"`
+	LastYear      int             `json:"lastYear"`
+	Daily         []NpmDailyPoint `json:"daily"`
+	Error         string          `json:"error,omitempty"`
+}
+
+type NpmTelemetryDTO struct {
+	FetchedAt string          `json:"fetchedAt"`
+	Packages  []NpmPackageDTO `json:"packages"`
+}
+
+var trackedNpmPackages = []string{
+	"@loccal/ui",
+	"@loccal/core",
+	"@loccal/react",
+	"@loccal/vue",
+	"@loccal/svelte",
+	"@loccal/angular",
+}
+
+// summarizeNpmRows computes day/week/month/year totals from ascending daily rows.
+func summarizeNpmRows(rows []NpmDailyPoint) (day, week, month, year int, daily []NpmDailyPoint) {
+	sort.Slice(rows, func(i, j int) bool { return rows[i].Day < rows[j].Day })
+	sumLast := func(n int) int {
+		start := len(rows) - n
+		if start < 0 {
+			start = 0
+		}
+		t := 0
+		for _, r := range rows[start:] {
+			t += r.Downloads
+		}
+		return t
+	}
+	day, week, month, year = sumLast(1), sumLast(7), sumLast(30), sumLast(len(rows))
+	start := len(rows) - 90
+	if start < 0 {
+		start = 0
+	}
+	daily = append([]NpmDailyPoint{}, rows[start:]...)
+	return
+}
+
+func fetchNpmPackage(client *http.Client, name string) NpmPackageDTO {
+	out := NpmPackageDTO{Name: name, URL: "https://www.npmjs.com/package/" + name, Daily: []NpmDailyPoint{}}
+
+	get := func(url string, target any) error {
+		req, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("User-Agent", "Matz-OSS-Release-Control/2.1")
+		resp, err := client.Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return fmt.Errorf("npm HTTP %d", resp.StatusCode)
+		}
+		return json.NewDecoder(resp.Body).Decode(target)
+	}
+
+	var meta struct {
+		Version string `json:"version"`
+	}
+	if err := get("https://registry.npmjs.org/"+strings.Replace(name, "/", "%2f", 1)+"/latest", &meta); err == nil {
+		out.LatestVersion = meta.Version
+	}
+
+	var rng struct {
+		Downloads []NpmDailyPoint `json:"downloads"`
+	}
+	if err := get("https://api.npmjs.org/downloads/range/last-year/"+name, &rng); err != nil {
+		out.Error = err.Error()
+		return out
+	}
+	out.LastDay, out.LastWeek, out.LastMonth, out.LastYear, out.Daily = summarizeNpmRows(rng.Downloads)
+	return out
+}
+
+func fetchNpmStats(client *http.Client) NpmTelemetryDTO {
+	pkgs := make([]NpmPackageDTO, len(trackedNpmPackages))
+	var wg sync.WaitGroup
+	for i, name := range trackedNpmPackages {
+		wg.Add(1)
+		go func(i int, name string) {
+			defer wg.Done()
+			pkgs[i] = fetchNpmPackage(client, name)
+		}(i, name)
+	}
+	wg.Wait()
+	return NpmTelemetryDTO{FetchedAt: time.Now().UTC().Format(time.RFC3339), Packages: pkgs}
+}
+
 type TelemetryPayload struct {
 	FetchedAt          string                `json:"fetchedAt"`
 	Source             string                `json:"source"`
 	RateLimitRemaining *int                  `json:"rateLimitRemaining"`
 	RateLimitLimit     *int                  `json:"rateLimitLimit"`
 	Projects           []ProjectTelemetryDTO `json:"projects"`
+	Npm                *NpmTelemetryDTO      `json:"npm,omitempty"`
 }
 
 var (
@@ -341,6 +451,8 @@ func fetchGitHubStats(force bool) TelemetryPayload {
 
 	wg.Wait()
 
+	npmStats := fetchNpmStats(client)
+
 	src := "go-server-public"
 	if token != "" {
 		src = "go-server-authenticated"
@@ -352,6 +464,7 @@ func fetchGitHubStats(force bool) TelemetryPayload {
 		RateLimitRemaining: rateRem,
 		RateLimitLimit:     rateLim,
 		Projects:           results,
+		Npm:                &npmStats,
 	}
 
 	cacheMu.Lock()
