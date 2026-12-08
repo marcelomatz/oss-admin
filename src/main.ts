@@ -37,6 +37,7 @@ import {
 } from "./application/dashboardState";
 import {
   copyTextToClipboard,
+  loadDownloadHistory,
   loadTelemetrySnapshot,
   triggerTextFileDownload,
 } from "./adapters/githubTelemetryAdapter";
@@ -46,6 +47,7 @@ import {
   renderAnalyticsSectionSkeleton,
 } from "./presentation/analyticsSectionView";
 import { mountNpmChart, renderNpmSection } from "./presentation/npmSectionView";
+import { mountHeroAnalytics, renderHeroAnalytics } from "./presentation/heroAnalyticsView";
 import {
   renderLedgerEntriesHtml,
   renderReleaseLedgerSection,
@@ -544,6 +546,8 @@ function renderPortal(): void {
 
           ${packagesGroupHtml}
 
+          ${renderHeroAnalytics(snapshot, state.history, selectedRepo, locale)}
+
           <div class="oss-kpi-grid">
             ${kpiDownloadsHtml}
             ${kpiBandwidthHtml}
@@ -562,6 +566,7 @@ function renderPortal(): void {
     </div>
   `;
 
+  mountHeroAnalytics(root, snapshot, state.history, selectedRepo, locale);
   mountRealAnalyticsCharts(root, summary, selectedRepo, locale);
   mountNpmChart(root, snapshot.npm, locale);
   bindHeaderAndGlobalControls(root);
@@ -709,8 +714,9 @@ async function refreshData(forceRefresh: boolean): Promise<void> {
   }
 
   try {
-    const snap = await loadTelemetrySnapshot(forceRefresh);
+    const [snap, history] = await Promise.all([loadTelemetrySnapshot(forceRefresh), loadDownloadHistory()]);
     state.snapshot = snap;
+    state.history = history;
     state.error = null;
     if (forceRefresh) {
       showToast(

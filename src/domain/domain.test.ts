@@ -313,3 +313,72 @@ describe("NPM period bucketing", () => {
     expect(selectNpmPeriod(null, { granularity: "day", windowDays: 30 }).buckets).toEqual([]);
   });
 });
+
+describe("GitHub download history", () => {
+  const A = "marcelomatz/writtt";
+  const B = "marcelomatz/myterm";
+
+  it("derives per-day deltas, ignoring the baseline and never double counting a failed read", async () => {
+    const { githubDailyDeltas } = await import("./index");
+    const out = githubDailyDeltas([
+      { day: "2026-03-03", repos: { [A]: 130, [B]: 10 } },
+      { day: "2026-03-01", repos: { [A]: 100 } },
+      { day: "2026-03-02", repos: { [A]: 110 } },
+      { day: "2026-03-04", repos: { [A]: 90, [B]: 12 } }, // partial read of A (lower)
+      { day: "2026-03-05", repos: { [A]: 135, [B]: 15 } }, // recovery: only +5 over the real max
+    ]);
+    expect(out.map((d) => d.day)).toEqual(["2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05"]);
+    expect(out[0].perRepo).toEqual({ [A]: 10 });
+    expect(out[1].perRepo).toEqual({ [A]: 20 }); // B first seen -> baseline only
+    expect(out[2].perRepo).toEqual({ [A]: 0, [B]: 2 });
+    expect(out[3].perRepo).toEqual({ [A]: 5, [B]: 3 });
+  });
+
+  it("merges GitHub deltas with npm into one bucketed ecosystem view", async () => {
+    const { buildEcosystemView, buildNpmPackageStats, NPM_SOURCE } = await import("./index");
+    const npmRows = Array.from({ length: 10 }, (_, i) => ({
+      day: new Date(Date.UTC(2026, 2, 1 + i)).toISOString().slice(0, 10),
+      downloads: 5,
+    }));
+    const npm = { fetchedAt: "", packages: [buildNpmPackageStats("@loccal/ui", "1", npmRows)] };
+    const history = {
+      enabled: true,
+      days: [
+        { day: "2026-03-08", repos: { [A]: 100 } },
+        { day: "2026-03-09", repos: { [A]: 103 } },
+        { day: "2026-03-10", repos: { [A]: 110 } },
+      ],
+    };
+    const view = buildEcosystemView({ npm, history, repos: [A, B], granularity: "day", windowDays: 3 });
+    expect(view.sources).toEqual([A, B, NPM_SOURCE]);
+    expect(view.buckets).toHaveLength(3);
+    expect(view.totals[NPM_SOURCE]).toBe(15);
+    expect(view.totals[A]).toBe(10);
+    expect(view.total).toBe(25);
+    expect(view.githubSince).toBe("2026-03-08");
+    expect(view.githubObservedDays).toBe(2);
+    // GitHub has only 2 observed days: the previous 3-day window is not covered -> no delta
+    expect(view.previousTotal).toBeNull();
+
+    const single = buildEcosystemView({ npm, history, repos: [A, B], granularity: "month", windowDays: 0, repo: A });
+    expect(single.sources).toEqual([A]);
+    expect(single.total).toBe(10);
+
+    const noHistory = buildEcosystemView({ npm, history: { enabled: false, days: [] }, repos: [A], granularity: "week", windowDays: 0 });
+    expect(noHistory.totals[NPM_SOURCE]).toBe(50);
+    expect(noHistory.githubSince).toBeNull();
+  });
+
+  it("compares with the previous window when every source covers it", async () => {
+    const { buildEcosystemView } = await import("./index");
+    const days = Array.from({ length: 9 }, (_, i) => ({
+      day: new Date(Date.UTC(2026, 2, 1 + i)).toISOString().slice(0, 10),
+      repos: { [A]: 100 + i * 10 },
+    }));
+    const view = buildEcosystemView({ npm: null, history: { enabled: true, days }, repos: [A], granularity: "day", windowDays: 4 });
+    // deltas for Mar 2..9 = 8 days of 10; window = last 4 (40), previous 4 (40)
+    expect(view.total).toBe(40);
+    expect(view.previousTotal).toBe(40);
+    expect(view.deltaPct).toBe(0);
+  });
+});

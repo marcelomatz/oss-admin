@@ -63,10 +63,10 @@ export interface NpmBucket {
   partial: boolean;
 }
 
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-function parseDay(day: string): number | null {
+export function parseDay(day: string): number | null {
   if (!ISO_DAY.test(day)) return null;
   const t = Date.parse(`${day}T00:00:00Z`);
   return Number.isNaN(t) ? null : t;

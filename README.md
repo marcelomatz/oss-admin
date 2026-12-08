@@ -28,6 +28,9 @@ Todas as métricas exibidas no painel são calculadas deterministicamente a part
 ```text
 oss-admin/
 ├── api/stats.mjs                      # Endpoint Serverless (Vercel Edge/Node cache + ?refresh=1)
+├── api/history.mjs                    # Série diária acumulada do GitHub (/api/oss/history)
+├── api/cron-snapshot.mjs              # Vercel Cron diário: grava o snapshot de downloads do GitHub
+├── api/_lib/                          # Coleta compartilhada (telemetry.mjs) e cliente Redis REST (store.mjs)
 ├── main.go                            # Servidor HTTP autônomo em Go (/api/oss/stats + ./dist)
 └── src/
     ├── domain/                        # Camada 1: Modelos puros, classificação OS/formato e motor determinístico
@@ -58,6 +61,16 @@ npm run build
 npm run build
 go run main.go
 ```
+
+### Histórico de Downloads do GitHub (Vercel + Redis)
+
+A API do GitHub só informa o contador **acumulado** de cada binário, sem série temporal. Para ter downloads por dia, semana, mês e ano, o painel grava uma leitura diária e calcula as diferenças entre leituras consecutivas. O histórico começa no dia da primeira leitura; o passado anterior nunca é estimado (o NPM, por outro lado, já traz 365 dias).
+
+1. No projeto da Vercel, adicione um Redis pelo Marketplace (Upstash). As variáveis `KV_REST_API_URL`/`KV_REST_API_TOKEN` ou `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` são injetadas automaticamente.
+2. (Recomendado) Defina `CRON_SECRET` com um valor aleatório; a Vercel o envia como `Authorization: Bearer` ao cron.
+3. Faça o deploy. O cron em `vercel.json` roda todos os dias às 23:55 UTC (`/api/cron-snapshot`). Além disso, a primeira chamada de `/api/oss/stats` de cada dia grava uma leitura caso o cron ainda não tenha rodado.
+
+Sem o Redis configurado, `/api/oss/history` responde `{ "enabled": false }` e o hero mostra apenas o NPM ao longo do tempo. O servidor Go autônomo e o Vite dev não têm histórico.
 
 ### Token da API do GitHub (Opcional)
 

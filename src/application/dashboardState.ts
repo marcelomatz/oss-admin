@@ -4,6 +4,7 @@
  */
 import {
   cleanSha256Digest,
+  GithubHistory,
   getDisplayName,
   OsPlatform,
   PackageKind,
@@ -30,6 +31,8 @@ export interface DashboardViewState {
   error: string | null;
   toastMessage: string | null;
   snapshot: TelemetrySnapshot | null;
+  /** Daily GitHub download snapshots; `null` when unavailable. */
+  history: GithubHistory | null;
 }
 
 export interface FilteredReleaseEntry {
@@ -58,6 +61,7 @@ export function createInitialDashboardState(
     error: null,
     toastMessage: null,
     snapshot: null,
+    history: null,
   };
 }
 

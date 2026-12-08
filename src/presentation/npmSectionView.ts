@@ -6,38 +6,37 @@ import { matzIcon } from "@matz/ui/icons";
 import { renderInteractiveAreaChart } from "@matz/ui/analytics";
 import {
   computeNpmSummary,
-  NpmBucket,
   NpmGranularity,
   NpmTelemetry,
-  NpmWindowDays,
   selectNpmPeriod,
   trText,
   UiLocale,
 } from "../domain";
+import { bindPeriodPills, bucketLabel, loadPeriodState, PeriodState, renderPeriodPills, windowLabel } from "./periodControls";
 
-const GRANULARITIES: NpmGranularity[] = ["day", "week", "month", "year"];
-const WINDOWS: NpmWindowDays[] = [30, 90, 180, 365, 0];
+function escHtml(val: string | number): string {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 const STORAGE_KEY = "oss-admin:npm-period";
 
-interface NpmViewState {
-  granularity: NpmGranularity;
-  windowDays: NpmWindowDays;
+interface NpmViewState extends PeriodState {
   packageName: string;
 }
 
 function loadViewState(): NpmViewState {
-  const fallback: NpmViewState = { granularity: "day", windowDays: 90, packageName: "" };
+  let packageName = "";
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") as Partial<NpmViewState> | null;
-    if (!raw) return fallback;
-    return {
-      granularity: GRANULARITIES.includes(raw.granularity as NpmGranularity) ? (raw.granularity as NpmGranularity) : fallback.granularity,
-      windowDays: WINDOWS.includes(raw.windowDays as NpmWindowDays) ? (raw.windowDays as NpmWindowDays) : fallback.windowDays,
-      packageName: typeof raw.packageName === "string" ? raw.packageName : "",
-    };
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") as { packageName?: unknown } | null;
+    if (raw && typeof raw.packageName === "string") packageName = raw.packageName;
   } catch {
-    return fallback;
+    /* storage indisponível */
   }
+  return { ...loadPeriodState(STORAGE_KEY, { granularity: "day", windowDays: 90 }), packageName };
 }
 
 let viewState: NpmViewState = loadViewState();
@@ -48,44 +47,6 @@ function saveViewState(): void {
   } catch {
     /* storage indisponível: preferência vale apenas na sessão */
   }
-}
-
-function granularityLabel(g: NpmGranularity, locale: UiLocale): string {
-  switch (g) {
-    case "day":
-      return trText(locale, "Dia", "Day", "Día");
-    case "week":
-      return trText(locale, "Semana", "Week", "Semana");
-    case "month":
-      return trText(locale, "Mês", "Month", "Mes");
-    default:
-      return trText(locale, "Ano", "Year", "Año");
-  }
-}
-
-function windowLabel(w: NpmWindowDays, locale: UiLocale): string {
-  if (w === 0) return trText(locale, "Tudo", "All", "Todo");
-  if (w === 365) return trText(locale, "12 meses", "12 months", "12 meses");
-  return trText(locale, `${w} dias`, `${w} days`, `${w} días`);
-}
-
-function bucketLabel(b: NpmBucket, g: NpmGranularity, locale: UiLocale): string {
-  const d = new Date(`${b.start}T00:00:00Z`);
-  const base =
-    g === "year"
-      ? b.key
-      : g === "month"
-      ? d.toLocaleDateString(locale, { month: "short", year: "2-digit", timeZone: "UTC" })
-      : d.toLocaleDateString(locale, { day: "2-digit", month: "short", timeZone: "UTC" });
-  return b.partial && g !== "day" ? `${base}*` : base;
-}
-
-function escHtml(val: string | number): string {
-  return String(val ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 export function renderNpmSection(npm: NpmTelemetry | undefined, locale: UiLocale): string {
@@ -154,18 +115,7 @@ export function renderNpmSection(npm: NpmTelemetry | undefined, locale: UiLocale
       </div>
 
       <div class="oss-chart-controls oss-npm-controls">
-        <div class="oss-chart-mode-pills" role="group" aria-label="${trText(locale, "Granularidade", "Granularity", "Granularidad")}">
-          ${GRANULARITIES.map(
-            (g) =>
-              `<button type="button" class="oss-mode-pill${g === viewState.granularity ? " is-active" : ""}" data-npm-gran="${g}">${granularityLabel(g, locale)}</button>`
-          ).join("")}
-        </div>
-        <div class="oss-chart-mode-pills" role="group" aria-label="${trText(locale, "Janela", "Window", "Ventana")}">
-          ${WINDOWS.map(
-            (w) =>
-              `<button type="button" class="oss-mode-pill${w === viewState.windowDays ? " is-active" : ""}" data-npm-window="${w}">${windowLabel(w, locale)}</button>`
-          ).join("")}
-        </div>
+        ${renderPeriodPills("npm", viewState, locale)}
         <select class="oss-npm-select" id="npm-package-filter" aria-label="${trText(locale, "Pacote", "Package", "Paquete")}">
           <option value="">${trText(locale, "Todos os pacotes", "All packages", "Todos los paquetes")}</option>
           ${npm.packages
@@ -256,27 +206,9 @@ export function mountNpmChart(root: ParentNode, npm: NpmTelemetry | undefined, l
     if (note) note.hidden = !(g !== "day" && period.buckets.some((b) => b.partial));
   };
 
-  const setActive = (attr: string, value: string) => {
-    root.querySelectorAll<HTMLButtonElement>(`[${attr}]`).forEach((b) => {
-      b.classList.toggle("is-active", b.getAttribute(attr) === value);
-    });
-  };
-
-  root.querySelectorAll<HTMLButtonElement>("[data-npm-gran]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      viewState.granularity = btn.dataset.npmGran as NpmGranularity;
-      setActive("data-npm-gran", viewState.granularity);
-      saveViewState();
-      draw();
-    });
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-npm-window]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      viewState.windowDays = Number(btn.dataset.npmWindow) as NpmWindowDays;
-      setActive("data-npm-window", String(viewState.windowDays));
-      saveViewState();
-      draw();
-    });
+  bindPeriodPills(root, "npm", viewState, () => {
+    saveViewState();
+    draw();
   });
   root.querySelector<HTMLSelectElement>("#npm-package-filter")?.addEventListener("change", (e) => {
     viewState.packageName = (e.target as HTMLSelectElement).value;

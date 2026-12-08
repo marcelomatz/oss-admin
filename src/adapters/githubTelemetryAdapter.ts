@@ -5,6 +5,7 @@
  */
 import {
   buildNpmPackageStats,
+  GithubHistory,
   classifyAssetOS,
   NpmDailyPoint,
   NpmPackageTelemetry,
@@ -256,6 +257,25 @@ export async function loadTelemetrySnapshot(forceRefresh = false): Promise<Telem
   const direct = await fetchDirectFromGitHub();
   writeCachedSnapshot(direct);
   return direct;
+}
+
+/**
+ * Daily cumulative GitHub download snapshots (`/api/oss/history`, Vercel Redis store).
+ * Returns `null` when the backend has no such endpoint (Go standalone, Vite dev server).
+ */
+export async function loadDownloadHistory(): Promise<GithubHistory | null> {
+  try {
+    const res = await fetch("/api/oss/history", {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok || !(res.headers.get("content-type") || "").includes("application/json")) return null;
+    const data = (await res.json()) as Partial<GithubHistory>;
+    if (!data || typeof data.enabled !== "boolean" || !Array.isArray(data.days)) return null;
+    return { enabled: data.enabled, days: data.days, ...(data.error ? { error: data.error } : {}) };
+  } catch {
+    return null;
+  }
 }
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
