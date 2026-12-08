@@ -3,7 +3,7 @@
 // If CRON_SECRET is set, Vercel sends it as `Authorization: Bearer <secret>` and it is enforced.
 
 import { collectTelemetry } from "./_lib/telemetry.mjs";
-import { cumulativeRecord, saveSnapshot, storeEnabled, utcDay } from "./_lib/store.mjs";
+import { cumulativeRecord, saveSnapshot, storeEnabled, utcDay, writesAllowed } from "./_lib/store.mjs";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -13,6 +13,9 @@ export default async function handler(req, res) {
   }
   if (!storeEnabled()) {
     return res.status(503).json({ ok: false, error: "history store not configured" });
+  }
+  if (!writesAllowed()) {
+    return res.status(200).json({ ok: false, skipped: true, reason: "history is written by production deployments only" });
   }
   try {
     const payload = await collectTelemetry();

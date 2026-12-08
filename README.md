@@ -70,6 +70,8 @@ A API do GitHub só informa o contador **acumulado** de cada binário, sem séri
 2. (Recomendado) Defina `CRON_SECRET` com um valor aleatório; a Vercel o envia como `Authorization: Bearer` ao cron.
 3. Faça o deploy. O cron em `vercel.json` roda todos os dias às 23:55 UTC (`/api/cron-snapshot`). Além disso, a primeira chamada de `/api/oss/stats` de cada dia grava uma leitura caso o cron ainda não tenha rodado.
 
+Somente deploys de **Production** (`VERCEL_ENV=production`) gravam no histórico; Preview e ambientes customizados (staging) apenas leem, então podem compartilhar o mesmo Redis sem alterar a série de produção.
+
 Sem o Redis configurado, `/api/oss/history` responde `{ "enabled": false }` e o hero mostra apenas o NPM ao longo do tempo. O servidor Go autônomo e o Vite dev não têm histórico.
 
 ### Token da API do GitHub (Opcional)
