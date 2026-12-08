@@ -28,6 +28,14 @@ async function command(args) {
   return data.result;
 }
 
+/**
+ * Only production deployments may write history, so staging/preview deployments sharing the same
+ * Redis never touch the production series. Reads stay available in every environment.
+ */
+export function writesAllowed() {
+  return process.env.VERCEL_ENV === "production";
+}
+
 /** UTC day (`YYYY-MM-DD`) of a timestamp. */
 export function utcDay(date = new Date()) {
   return date.toISOString().slice(0, 10);
@@ -49,11 +57,14 @@ export function cumulativeRecord(projects) {
 
 /** Overwrites the day's record (used by the daily cron: the last reading of the day wins). */
 export async function saveSnapshot(day, record) {
+  if (!writesAllowed()) return false;
   await command(["HSET", HISTORY_KEY, day, JSON.stringify(record)]);
+  return true;
 }
 
 /** Writes the day's record only when none exists yet (opportunistic capture from `/api/stats`). */
 export async function saveSnapshotIfMissing(day, record) {
+  if (!writesAllowed()) return false;
   return (await command(["HSETNX", HISTORY_KEY, day, JSON.stringify(record)])) === 1;
 }
 
