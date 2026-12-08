@@ -229,12 +229,87 @@ describe("NPM downloads aggregation", () => {
     expect(pkg.lastDay).toBe(120);
     expect(pkg.lastWeek).toBe(120 + 119 + 118 + 117 + 116 + 115 + 114);
     expect(pkg.lastYear).toBe((120 * 121) / 2);
-    expect(pkg.daily).toHaveLength(90);
+    expect(pkg.daily).toHaveLength(120);
     expect(pkg.url).toBe("https://www.npmjs.com/package/@loccal/ui");
 
     const summary = computeNpmSummary({ fetchedAt: "", packages: [pkg, buildNpmPackageStats("@loccal/core", "", [])] });
     expect(summary.lastMonth).toBe(pkg.lastMonth);
     expect(summary.topPackage?.name).toBe("@loccal/ui");
-    expect(summary.series).toHaveLength(90);
+    expect(summary.series).toHaveLength(120);
+  });
+});
+
+describe("NPM period bucketing", () => {
+  // 2026-01-01 (Thu) .. 2026-02-14 (Sat), 1 download per day => 45 days
+  const rows = Array.from({ length: 45 }, (_, i) => ({
+    day: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10),
+    downloads: 1,
+  }));
+
+  it("buckets by day, ISO week (Monday), month and year", async () => {
+    const { bucketDownloads } = await import("./index");
+    expect(bucketDownloads(rows, "day")).toHaveLength(45);
+
+    const weeks = bucketDownloads(rows, "week");
+    expect(weeks[0].key).toBe("2025-12-29"); // Monday before Thu 2026-01-01
+    expect(weeks[0].downloads).toBe(4); // Thu..Sun
+    expect(weeks[0].partial).toBe(true);
+    expect(weeks[1].downloads).toBe(7);
+    expect(weeks[1].partial).toBe(false);
+    expect(weeks[weeks.length - 1].partial).toBe(true);
+
+    const months = bucketDownloads(rows, "month");
+    expect(months.map((m) => [m.key, m.downloads])).toEqual([
+      ["2026-01", 31],
+      ["2026-02", 14],
+    ]);
+    expect(months[0].partial).toBe(false);
+    expect(months[1].partial).toBe(true);
+
+    const years = bucketDownloads(rows, "year");
+    expect(years).toHaveLength(1);
+    expect(years[0].downloads).toBe(45);
+  });
+
+  it("ignores invalid dates, sums repeated days and keeps totals", async () => {
+    const { bucketDownloads } = await import("./index");
+    const out = bucketDownloads(
+      [
+        { day: "2026-03-02", downloads: 2 },
+        { day: "2026-03-02", downloads: 3 },
+        { day: "bad", downloads: 9 },
+        { day: "2026-03-03", downloads: -4 },
+      ],
+      "month"
+    );
+    expect(out).toEqual([{ key: "2026-03", start: "2026-03-01", end: "2026-03-31", downloads: 5, partial: true }]);
+  });
+
+  it("selects a window, filters by package and compares with the previous window", async () => {
+    const { buildNpmPackageStats, selectNpmPeriod } = await import("./index");
+    const a = buildNpmPackageStats("@loccal/ui", "1", rows);
+    const b = buildNpmPackageStats(
+      "@loccal/core",
+      "1",
+      rows.map((r) => ({ ...r, downloads: 2 }))
+    );
+    const npm = { fetchedAt: "", packages: [a, b] };
+
+    const both = selectNpmPeriod(npm, { granularity: "day", windowDays: 30, packageName: null });
+    expect(both.total).toBe(30 * 3);
+    expect(both.buckets).toHaveLength(30);
+
+    const only = selectNpmPeriod(npm, { granularity: "month", windowDays: 7, packageName: "@loccal/core" });
+    expect(only.total).toBe(14);
+
+    // 45 days of data: previous 30-day window is not fully covered -> no delta
+    expect(both.previousTotal).toBeNull();
+    const week = selectNpmPeriod(npm, { granularity: "day", windowDays: 7, packageName: "@loccal/ui" });
+    expect(week.previousTotal).toBe(7);
+    expect(week.deltaPct).toBe(0);
+
+    const all = selectNpmPeriod(npm, { granularity: "year", windowDays: 0 });
+    expect(all.total).toBe(45 * 3);
+    expect(selectNpmPeriod(null, { granularity: "day", windowDays: 30 }).buckets).toEqual([]);
   });
 });

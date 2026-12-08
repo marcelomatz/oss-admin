@@ -130,11 +130,9 @@ func summarizeNpmRows(rows []NpmDailyPoint) (day, week, month, year int, daily [
 		return t
 	}
 	day, week, month, year = sumLast(1), sumLast(7), sumLast(30), sumLast(len(rows))
-	start := len(rows) - 90
-	if start < 0 {
-		start = 0
-	}
-	daily = append([]NpmDailyPoint{}, rows[start:]...)
+	// Keep the full year (npm range is capped at 365 days) so the UI can
+	// bucket by day/week/month/year without another round trip.
+	daily = append([]NpmDailyPoint{}, rows...)
 	return
 }
 

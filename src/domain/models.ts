@@ -76,7 +76,7 @@ export interface NpmPackageTelemetry {
   lastWeek: number;
   lastMonth: number;
   lastYear: number;
-  /** Série diária (até 90 dias) com downloads reais do registry npm. */
+  /** Série diária (até 365 dias) com downloads reais do registry npm. */
   daily: NpmDailyPoint[];
   /** Preenchido quando o registry npm não respondeu para o pacote. */
   error?: string;

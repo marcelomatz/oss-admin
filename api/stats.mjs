@@ -60,7 +60,7 @@ async function fetchNpmPackage(name) {
       out.lastWeek = sum(7);
       out.lastMonth = sum(30);
       out.lastYear = rows.reduce((s, r) => s + r.downloads, 0);
-      out.daily = rows.slice(-90);
+      out.daily = rows; // full year: the UI buckets by day/week/month/year
     } catch {
       out.error = "invalid npm payload";
     }

@@ -1043,6 +1043,35 @@
   color: var(--text-primary);
 }
 
+.oss-npm-controls {
+  justify-content: flex-start;
+}
+
+.oss-npm-select {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--surface-code);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.oss-npm-period-total {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.oss-npm-partial-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 .oss-npm-table-card {
   padding: 8px 4px !important;
   overflow-x: auto;
